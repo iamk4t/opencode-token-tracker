@@ -458,7 +458,7 @@ function readVersion() {
   } catch {
     // Fallback
   }
-  return "2.0.5"
+  return "2.0.6"
 }
 
 function readProviderColors() {
@@ -901,7 +901,7 @@ function renderOptionsBody(theme, icons, palette, version) {
       <div class="sec-hdr"><span class="sec-title">Data &amp; refresh</span></div>
       <div class="card" style="padding:7px 10px">
         <div class="opt-row">
-          <div><div class="opt-title">Auto-refresh</div><div class="card-caption">While panel is open</div></div>
+          <div><div class="opt-title">Auto-refresh</div><div class="card-caption">In the background</div></div>
           <div class="seg-mini"><span class="active">1m</span><span>5m</span><span>Off</span></div>
         </div>
       </div>

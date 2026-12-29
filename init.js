@@ -11,7 +11,7 @@ const {
 
 const PANEL_ID = "usage"
 const TURN_DETAILS_DIALOG = "turn-details"
-const PLUGIN_VERSION = "2.0.5"
+const PLUGIN_VERSION = "2.0.6"
 const STREAM_THROTTLE_MS = 150
 const MAX_CACHED_SESSIONS = 64
 const ACTIVE_TAB_STORE = "activeTab"
@@ -1543,8 +1543,6 @@ module.exports = plugin.defineWindow((ctx) => {
   let autoRefreshTimer = null
   let panelClock = null
   let disposed = false
-  let lastKnownSessionID = ""
-  let refreshDeferred = false
 
   function setBounded(map, key, value, maxSize) {
     if (map.has(key)) map.delete(key)
@@ -1935,10 +1933,7 @@ module.exports = plugin.defineWindow((ctx) => {
     autoRefreshTimer = task.delay(mins * 60, () => {
       autoRefreshTimer = null
       if (disposed) return
-      const panelVisible = !Layout || typeof Layout.PanelState !== "function" || !lastKnownSessionID
-        || Layout.PanelState(PANEL_ID, lastKnownSessionID) === "visible"
-      if (panelVisible) refreshAll(false)
-      else refreshDeferred = true
+      refreshAll(false)
       scheduleAutoRefresh()
     })
   }
@@ -2151,11 +2146,10 @@ module.exports = plugin.defineWindow((ctx) => {
       statsVersion += 1
       changed.Fire()
     })
-    if (quotaTimer != null || getRefreshMin() <= 0 || getActiveTab() !== "limits") return
+    if (quotaTimer != null || getRefreshMin() <= 0) return
     quotaTimer = task.delay(15, () => {
       quotaTimer = null
-      if (disposed || getRefreshMin() <= 0 || getActiveTab() !== "limits"
-        || !lastKnownSessionID || Layout.PanelState(PANEL_ID, lastKnownSessionID) !== "visible") return
+      if (disposed || getRefreshMin() <= 0) return
       // Coalesce bursts of requests before checking the provider again.
       refreshAll(false)
     })
@@ -3021,11 +3015,11 @@ module.exports = plugin.defineWindow((ctx) => {
             ui.row({ key: "opt-refresh", w: "full", justify: "between", align: "center", gap: 8 }, [
               ui.col({ gap: 1, grow: 1, minW: 0 }, [
                 ui.text("Auto-refresh", { size: 12, color: "text-base" }),
-                ui.text("Re-checks external quotas & balances while the panel is open (initial load runs once on open).", CAPTION),
+                ui.text("Re-checks external quotas & balances in the background, even while the panel is closed (initial load runs on plugin start).", CAPTION),
               ]),
               ui.tabs({
                 value: String(refreshMin),
-                help: "Choose how often usage and quotas refresh while the panel is open.",
+                help: "Choose how often quotas and balances refresh in the background.",
                 variant: "pill",
                 size: "small",
                 items: [
@@ -3890,13 +3884,8 @@ module.exports = plugin.defineWindow((ctx) => {
     order: 60,
     render: (view, props) => {
       ensureExternalLoaded()
-      if (refreshDeferred) {
-        refreshDeferred = false
-        Promise.resolve().then(() => refreshAll(false)).catch(() => {})
-      }
 
       const sessionID = props && props.sessionId ? props.sessionId : ""
-      lastKnownSessionID = sessionID
       const panelWidth = props && typeof props.width === "number" ? props.width : 390
       const stacked = panelWidth <= 320
       const showRefreshAge = panelWidth >= 355
@@ -4349,4 +4338,8 @@ module.exports = plugin.defineWindow((ctx) => {
       )
     },
   })
+
+  // Start provider checks and the auto-refresh schedule at window startup so
+  // readings stay current even when the side panel has not been opened.
+  ensureExternalLoaded()
 })

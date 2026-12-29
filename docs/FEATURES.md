@@ -97,7 +97,7 @@ Each configured provider section shows its freshness. **Live** means a recent su
   - **Hide $0.00** — suppress zero cost outside tooltips.
   - **Token estimates** — show `~tokens left` lines on Limits cards, with local token counts in the tooltip.
   - **Thousands separator** — switch between `1.000` and `1,000`.
-- **Data & refresh:** choose `1m`, `5m`, or `Off` for scheduled provider checks. When enabled, a burst of recorded usage also triggers a coalesced check on the visible Limits tab. Local usage and context update from session events even with auto-refresh off.
+- **Data & refresh:** choose `1m`, `5m`, or `Off` for scheduled provider checks. When enabled, checks run in the background even while the side panel is closed, and a burst of recorded usage also triggers a coalesced background check. The initial check runs when the plugin starts. Local usage and context update from session events even with auto-refresh off.
 - **Provider labels:** compact single-line rows to customize display names and plan/API badges for Antigravity, ChatGPT · Codex, DeepSeek, OpenCode Go, and any active custom HTTP accounts.
 - **About:** installed version and privacy note.
 
