@@ -10,8 +10,9 @@ const {
 } = require("./usage-history")
 
 const PANEL_ID = "usage"
+const TRACKER_DIALOG_ID = "tracker"
 const TURN_DETAILS_DIALOG = "turn-details"
-const PLUGIN_VERSION = "2.0.6"
+const PLUGIN_VERSION = "2.0.7"
 const STREAM_THROTTLE_MS = 150
 const MAX_CACHED_SESSIONS = 64
 const ACTIVE_TAB_STORE = "activeTab"
@@ -1473,6 +1474,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const Dialog = safeService(ctx, "Dialog")
   const System = safeService(ctx, "System")
   const Servers = safeService(ctx, "Servers")
+  const Sessions = safeService(ctx, "Sessions")
   const Timeline = safeService(ctx, "Timeline")
   const Process = safeService(ctx, "Process")
   const Secrets = safeService(ctx, "Secrets")
@@ -1938,11 +1940,20 @@ module.exports = plugin.defineWindow((ctx) => {
     })
   }
 
+  function routedSessionId() {
+    const routed = Sessions && typeof Sessions.Routed === "function" ? Sessions.Routed() : null
+    return routed && routed.id ? routed.id : ""
+  }
+
+  function isTrackerDialogOpen() {
+    return Boolean(Dialog && typeof Dialog.IsOpen === "function" && Dialog.IsOpen(TRACKER_DIALOG_ID))
+  }
+
   function schedulePanelClock(sessionID) {
     if (panelClock != null || typeof task === "undefined" || !task.delay) return
     panelClock = task.delay(10, () => {
       panelClock = null
-      if (!disposed && (!sessionID || Layout.PanelState(PANEL_ID, sessionID) === "visible")) clockChanged.Fire()
+      if (!disposed && (sessionID ? Layout.PanelState(PANEL_ID, sessionID) === "visible" : isTrackerDialogOpen())) clockChanged.Fire()
     })
   }
 
@@ -3876,17 +3887,9 @@ module.exports = plugin.defineWindow((ctx) => {
     },
   })
 
-  ctx.AddPanel({
-    id: PANEL_ID,
-    title: "Token Tracker",
-    description: "Live token usage, context window, provider limits, and balances.",
-    width: 390,
-    order: 60,
-    render: (view, props) => {
+  function renderTrackerView(view, sessionID, panelWidth, memoKey, isDialog) {
       ensureExternalLoaded()
 
-      const sessionID = props && props.sessionId ? props.sessionId : ""
-      const panelWidth = props && typeof props.width === "number" ? props.width : 390
       const stacked = panelWidth <= 320
       const showRefreshAge = panelWidth >= 355
       const activeTab = getActiveTab()
@@ -4035,7 +4038,7 @@ module.exports = plugin.defineWindow((ctx) => {
         usage ? `${usage.input}:${usage.output}:${usage.reasoning}:${usage.cacheRead}:${usage.cacheWrite}:${usage.cost}` : "",
       ].join(":")
 
-      return view.Memo("token-tracker-panel", version, () => {
+      return view.Memo(memoKey, version, () => {
         const body = []
         if (activeTab === "limits") {
           if (limitsRes?.error && !openCode.data) {
@@ -4109,7 +4112,9 @@ module.exports = plugin.defineWindow((ctx) => {
             ? `Refresh limits and usage · last checked ${formatAge(external.lastUpdatedAt).toLowerCase()}`
             : "Check provider limits and reload usage totals."
 
-        return ui.col({ w: "full", h: "full", scrollY: true }, [
+        return ui.col(
+          isDialog ? { w: "full", shrink: true, minH: 0, scrollY: true } : { w: "full", h: "full", scrollY: true },
+          [
           ui.col({ w: "full", px: 14, py: 12, gap: 14 }, [
             ui.row({ w: "full", justify: "between", align: "center", gap: 6, wrap: true }, [
               ui.tabs({
@@ -4154,6 +4159,79 @@ module.exports = plugin.defineWindow((ctx) => {
           ]),
         ])
       })
+  }
+
+  ctx.AddPanel({
+    id: PANEL_ID,
+    title: "Token Tracker",
+    description: "Live token usage, context window, provider limits, and balances.",
+    width: 390,
+    order: 60,
+    render: (view, props) => {
+      const sessionID = props && props.sessionId ? props.sessionId : ""
+      const panelWidth = props && typeof props.width === "number" ? props.width : 390
+      return renderTrackerView(view, sessionID, panelWidth, "token-tracker-panel", false)
+    },
+  })
+
+  if (Dialog && typeof Dialog.Open === "function") {
+    ctx.AddDialog({
+      id: TRACKER_DIALOG_ID,
+      title: "Token Tracker",
+      size: "tall",
+      layer: "standard",
+      render: (view) => renderTrackerView(view, routedSessionId(), 480, "token-tracker-dialog", true),
+    })
+  }
+
+  function toggleTracker(sessionID) {
+    if (sessionID) {
+      if (isTrackerDialogOpen() && typeof Dialog.Close === "function") Dialog.Close()
+      Layout.TogglePanel(PANEL_ID)
+    } else if (Dialog && typeof Dialog.Open === "function") {
+      if (isTrackerDialogOpen() && typeof Dialog.Close === "function") Dialog.Close()
+      else Dialog.Open(TRACKER_DIALOG_ID)
+    }
+  }
+
+  ctx.AddSlot({
+    id: "composer-usage",
+    at: "composer.toolbar",
+    order: 1000,
+    render: (view, props) => {
+      const sid = props && props.sessionId ? props.sessionId : ""
+      const open = sid ? Layout.PanelState(PANEL_ID, sid) === "visible" : isTrackerDialogOpen()
+      const version = `${sid}:${open ? 1 : 0}:${props && props.compact ? 1 : 0}`
+      return view.Memo("composer-usage-btn", version, () =>
+        ui.row({ key: "composer-usage-wrap", grow: 100, minW: 0, justify: "end", align: "center" }, [
+          ui.box({
+            key: "composer-usage-btn",
+            role: "button",
+            label: open ? "Close Token Tracker" : "Open Token Tracker",
+            help: open ? "Close Token Tracker" : "Token Tracker: Limits, Session, Stats & Options",
+            focusable: true,
+            cursor: "pointer",
+            center: true,
+            shrink: false,
+            w: 24,
+            h: 24,
+            radius: 6,
+            bg: open ? "surface-2" : undefined,
+            hover: "surface-2",
+            hoverGroup: true,
+            onPress: view.Handler(() => {
+              toggleTracker(sid)
+            }),
+          }, [
+            ui.icon("tokens", {
+              key: "composer-usage-icon",
+              size: 14,
+              color: open ? "text-base" : "text-weaker",
+              hoverGroupColor: "text-base",
+            }),
+          ]),
+        ]),
+      )
     },
   })
 
@@ -4170,8 +4248,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
       const path = `/api/session/${Server.EncodeUri(sessionID)}`
       const resource = Server.Resource(path, resourceVersion)
-      const usage = usageFor(sessionID, resource)
-      if (!usage) return null
+      const usage = usageFor(sessionID, resource) || withTotal(readUsage(null))
 
       const stHead = liveStream.get(sessionID)
       const estHead = stHead && stHead.active ? Math.ceil(stHead.textChars / 4) + Math.ceil(stHead.reasoningChars / 4) : 0

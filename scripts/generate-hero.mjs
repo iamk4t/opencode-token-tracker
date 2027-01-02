@@ -458,7 +458,7 @@ function readVersion() {
   } catch {
     // Fallback
   }
-  return "2.0.6"
+  return "2.0.7"
 }
 
 function readProviderColors() {
@@ -1370,6 +1370,36 @@ function buildHeaderPillDocument(themeKey, bgMode) {
 </html>`
 }
 
+function buildComposerButtonDocument(themeKey, icons, bgMode) {
+  const theme = THEMES[themeKey] || THEMES["tokyo-night"]
+  const bgCss = bgMode === "dark" ? "#0d1117" : bgMode === "light" ? "#f6f8fa" : "transparent"
+  const plusIcon = `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="${theme.textMuted}" stroke-width="1.5" stroke-linecap="round"><path d="M8 3.25v9.5M3.25 8h9.5"/></svg>`
+  const chevIcon = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="${theme.textFaint}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>`
+  const tokensIcon = (icons && icons.tokens ? icons.tokens : `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.25 13 5l-5 2.75L3 5l5-2.75Z"/><path d="M3 8.2 8 10.95l5-2.75"/><path d="M3 11.4 8 14.15l5-2.75"/></svg>`).replace("<svg ", `<svg width="14" height="14" `)
+  const micIcon = `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="${theme.textMuted}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5.75" y="2.25" width="4.5" height="7" rx="2.25"/><path d="M3.5 7.75a4.5 4.5 0 0 0 9 0M8 12.25v1.5"/></svg>`
+  const sendIcon = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="${theme.bgBase}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5v-9M4.25 7.25 8 3.5l3.75 3.75"/></svg>`
+  return `<!doctype html>
+<html>
+<head><meta charset="utf-8" /><style>${SHARED_CSS}</style></head>
+<body style="background:${bgCss};width:420px;height:156px;padding:24px;display:flex;align-items:center;justify-content:center">
+  <div style="width:100%;display:flex;flex-direction:column;gap:18px;background:${theme.bgPanel};border:1px solid ${theme.borderWeak};border-radius:12px;padding:14px 14px 10px 14px;box-shadow:0 8px 20px rgba(0,0,0,0.30)">
+    <div style="font-size:13px;color:${theme.textFaint};padding:0 2px">Ask anything, / for commands, @ for context...</div>
+    <div style="display:flex;align-items:center;gap:8px;width:100%">
+      <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px">${plusIcon}</span>
+      <span style="display:inline-flex;align-items:center;gap:3px;font-size:12px;color:${theme.textStrong};font-weight:500">Build ${chevIcon}</span>
+      <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:${theme.textMuted};min-width:0;overflow:hidden;white-space:nowrap">OpenCode <span style="color:${theme.textStrong};font-weight:500">Model</span> ${chevIcon}</span>
+      <span style="flex:100 1 0%;display:flex;justify-content:flex-end;align-items:center;min-width:0">
+        <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;background:${theme.surface2};color:${theme.textStrong};flex-shrink:0">${tokensIcon}</span>
+      </span>
+      <span style="flex:1 1 0%"></span>
+      <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex-shrink:0">${micIcon}</span>
+      <span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;background:${theme.textMuted};flex-shrink:0">${sendIcon}</span>
+    </div>
+  </div>
+</body>
+</html>`
+}
+
 function buildMessageFooterDocument(themeKey, bgMode) {
   const theme = THEMES[themeKey] || THEMES["tokyo-night"]
   const bgCss = bgMode === "dark" ? "#0d1117" : bgMode === "light" ? "#f6f8fa" : "transparent"
@@ -1504,6 +1534,10 @@ console.log(`Generated header pill screenshot: ${pillOut} (${420 * opts.scale}x$
 const footerOut = path.join(outDir, "message-footer.png")
 captureHtml(browser, buildMessageFooterDocument(opts.themes[0], opts.bg), footerOut, 420, 168, opts.scale)
 console.log(`Generated message footer screenshot: ${footerOut} (${420 * opts.scale}x${168 * opts.scale})`)
+
+const composerOut = path.join(outDir, "composer-button.png")
+captureHtml(browser, buildComposerButtonDocument(opts.themes[0], icons, opts.bg), composerOut, 420, 156, opts.scale)
+console.log(`Generated composer button screenshot: ${composerOut} (${420 * opts.scale}x${156 * opts.scale})`)
 
 if (opts.tabs) {
   for (let i = 0; i < HERO_LAYOUT.windows.length; i += 1) {

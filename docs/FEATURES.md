@@ -9,10 +9,17 @@ Detailed documentation for every view, quota source, token estimate calculation,
 ## Inline UI Slots
 
 ### Header pill (`session.header`)
-Shows the live cumulative session total (and cost when reported). Click to open or close the Token Tracker side panel.
+Shows the live cumulative session total (and cost when reported) immediately on new chats as `0 · $0.00` (or `0 total` when **Hide $0.00** is on), without waiting for the first token usage. Click to open or close the Token Tracker side panel.
 
 <p>
   <img src="screenshots/header-pill.png" alt="Token Tracker header pill showing session total and cost" width="360">
+</p>
+
+### Composer toolbar button (`composer.toolbar`)
+An always-visible compact icon button inside the chat composer toolbar, pushed toward the mic side ahead of the toolbar spacer. Inside an active chat it toggles the Token Tracker side panel; on a new-chat draft (before a session exists) it opens the same **Limits / Session / Stats / Options** view in a modal dialog.
+
+<p>
+  <img src="screenshots/composer-button.png" alt="Token Tracker icon button inside the composer toolbar near the mic button" width="360">
 </p>
 
 ### Per-message footer (`session.message.footer`)
@@ -26,9 +33,9 @@ During an active reply, live output and thinking counts are character-based esti
 
 ---
 
-## Side Panel (4 Tabs)
+## Side Panel & Dialog (4 Tabs)
 
-The top bar switches between **Limits**, **Session**, **Stats**, and **Options**. The refresh icon spins in place while updates run, and the panel keeps its last readings visible until new data arrives. In wider panels, a badge shows the time since the last provider check. Individual Limits sections show whether their own readings are current.
+The top bar switches between **Limits**, **Session**, **Stats**, and **Options**. Inside a session, it opens in the side panel; when launched from the composer toolbar button on a new-chat draft (before a session exists), the exact same 4-tab view opens in a tall modal dialog. The refresh icon spins in place while updates run, and the panel keeps its last readings visible until new data arrives. In wider panels, a badge shows the time since the last provider check. Individual Limits sections show whether their own readings are current.
 
 All text follows your configured OpenCode UI font (with tabular figures for aligned numbers), and provider colors follow T3 Code's palette alongside your active OpenCode theme.
 
